@@ -203,3 +203,9 @@ The command-line run, the tests and the scripts in `finetune/` still read the sa
 | [tests/](tests/) | Tests for file checking, the chat context, checkpoint selection and the HTTP service |
 | [documentation/](documentation/) | The project write-up and its figures |
 | [documents/](documents/) | The local setup guide |
+
+## License and provenance
+
+Argus was built at SprintHack@ND (October 3–4, 2026) by Gabriel da Silva Marques and José Lima. The state of the code at the end of the hackathon is tag `hackathon-final`, commit `0a4fd344a3f9dc50c8f90b1501c34bd1854e0f67`.
+
+The code is proprietary, all rights reserved. See [LICENSE](LICENSE). [PROVENANCE.md](PROVENANCE.md) records authorship and how to check it from git.
