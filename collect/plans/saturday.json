@@ -1,0 +1,14 @@
+{
+  "carrier_mhz": 2927,
+  "seed": 1003,
+  "gain": 30,
+  "captures_per_row": 4,
+  "powers_dbm": [-40, -30, -20],
+  "offsets_hz": [-3000000, 3000000],
+  "signals": [
+    {"mode": "CW"},
+    {"mode": ["BPSK", "QPSK", "8PSK", "16QAM", "64QAM"], "bandwidth_hz": [500000, 2000000, 5000000]},
+    {"mode": "FM", "fm_deviation_hz": [25000, 75000], "fm_tone_hz": 15000},
+    {"mode": "OFDM", "bandwidth_hz": [2000000, 5000000, 10000000]}
+  ]
+}

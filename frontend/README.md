@@ -1,15 +1,15 @@
-This is the [assistant-ui](https://github.com/assistant-ui/assistant-ui) starter project for LangGraph. It ships a minimal Ollama-backed agent (`backend/agent.ts`) plus a Next.js chat UI that streams from it.
+The Argus app: a signal monitor that listens with a HackRF, shows what is on the air as it is captured, flags the most immediate danger, shows the receiver, and opens a local chat that explains it all. It is a Next.js UI on [assistant-ui](https://github.com/assistant-ui/assistant-ui), with a small LangGraph agent (`backend/agent.ts`) on Ollama.
 
-## Getting Started
+## Getting started
 
-1. Set up the pipeline's Python environment, from the repository root (see the [root README](../README.md)):
+1. Set up the pipeline's Python environment from the repository root (see the [root README](../README.md)):
 
    ```bash
    python3.12 -m venv .venv
    .venv/bin/pip install -r requirements.txt
    ```
 
-   The Laya service loads the fine-tuned checkpoint from `models/laya-rf-modes` in the repository root. **Run Laya** fails with a message naming that path when the folder is missing.
+   For the radio, `hackrf_transfer` must be on `PATH` (the `hackrf` package). Replay needs no radio.
 
 2. Copy the env template:
 
@@ -17,55 +17,61 @@ This is the [assistant-ui](https://github.com/assistant-ui/assistant-ui) starter
    cp .env.example .env.local
    ```
 
-   Required:
-   - Ollama running locally (`ollama serve`), with the model from `OLLAMA_MODEL` already pulled. Defaults to `qwen2.5:14b` at `http://127.0.0.1:11434`. Use the same model the pipeline loads: it keeps that one in GPU memory, and a small GPU cannot hold a second.
+   - Ollama must be running (`ollama serve`) with the model named in `OLLAMA_MODEL` already pulled. The default is `qwen3:4b-instruct`.
+   - `PIPELINE_API_URL` is where the Argus service listens, `http://127.0.0.1:8000` by default.
+   - `ARGUS_REPLAY_DIR` (in the shell that runs the service) picks the saved recordings for **Replay**. The default is `mod-classifier/captures/2026-12-02-room-night`.
 
-   Optional:
-   - `OLLAMA_HOST` / `OLLAMA_MODEL` — override the local server or model id
-   - `OLLAMA_NUM_CTX` — a larger context window for the chat
-   - `PIPELINE_API_URL` — where the Laya service listens, `http://127.0.0.1:8000` by default
-   - `LANGSMITH_TRACING` / `LANGSMITH_API_KEY` / `LANGSMITH_PROJECT` — tracing
-   - `LANGCHAIN_API_KEY` — only needed when pointing `LANGGRAPH_API_URL` at LangGraph Platform (cloud)
-
-3. Install deps and run the web app, the LangGraph backend and the Laya service together:
+3. Install and run the web app, the agent and the Argus service together:
 
    ```bash
    npm install
    npm run dev
    ```
 
-   - `localhost:3000` — Next.js app
-   - `localhost:2024` — LangGraph dev server (serves the `agent` graph)
-   - `localhost:8000` — Laya service (`pipeline/server.py`)
+   - `localhost:3000`: the app
+   - `localhost:2024`: the LangGraph agent
+   - `localhost:8000`: the Argus service (`pipeline/## Using it
 
-   Run them individually with `npm run dev:frontend`, `npm run dev:backend` and `npm run dev:pipeline`.
+The page is the **signal monitor**:
 
-## Using it
+1. **Header.** Choose **Radio** (the HackRF) or **Replay** (saved recordings), then press **Listen**. The status shows "Listening" or "Replaying" and how long it has run. **Chat** opens the chat.
+2. **Banner.** The first critical alert not yet acknowledged, with its frequency, how long ago it started, and why it matters. **Acknowledge** hides it from the banner but keeps it in the list; **Ask Argus** opens the chat with the question.
+3. **Tiles.** Listening time, rounds (one round is a visit to all 12 frequencies), how many kinds of signal were heard, and alerts.
+4. **Spectrum.** All 12 stops side by side, each a 20 MHz slice. It shows the latest trace, a dashed max hold (**Reset hold** clears it), the noise line at 0 dB, a tick per signal heard, and a red shade on slices with an active alert. The stop being recorded has a blue outline. Hover reads out the stop, the frequency and the level. Click a slice (or a row below) to zoom into it; **← All stops** goes back.
+5. **Waterfall.** One row per round, newest on top, under the same axis. A round takes about 3.5 s on replay and about 13 s on the radio, because the HackRF restarts at every frequency. The service keeps the last 80 rounds, so a reloaded page starts with them.
+6. **What each frequency hears.** The label heard most over the last 5 rounds (for example "Wi-Fi 4/5"; a green dot when it is steady), how sure the model was, and the hand-written rule's reference.
+7. **Receiver.** The HackRF's serial, firmware, sample rate and gain, or why it cannot be found ("No HackRF found. Check the USB cable"). It is probed every 5 s while idle and never while listening. On replay it shows the folder and how many recordings it holds.
+8. **Alerts.** Every alert, critical first. **Show example alert** (or **Shift+A**) adds a made-up one, labelled "Example · simulated", to show what an alert looks like. It stays in the browser: the chat never sees it.
+9. **Chat.** A panel on the right; the capture keeps running underneath. The expand button makes it full screen, and Esc closes it. The conversation is kept while it is closed. It answers only from what Argus has heard (`pipeline/live_context.py`).
 
-1. In the Library, open **Knowledge** and add a Laya questions file, such as `data/questions_20.json`.
-2. Open **Data** and add observations, such as `data/test_observations.jsonl`. JSON lists and one-object-per-line files both work.
-3. Each file is checked as it is added. One that is not valid JSON, or sits in the wrong tab, says so under its name and cannot be picked.
-4. Press **Run Laya**. Chat is paused while Laya has the GPU. Only the first 100 rows of the data file are classified. Asking the chat to analyze the remaining rows, or a different number, runs Laya on that slice and summarizes it.
-5. When the Library shows **Active**, ask the chat about the result. It answers from Laya's output only, and says so when the answer is not there.
+The alert rules live in `pipeline/live_alerts.py`. An alert never says "hostile": the classifier names a signal type and cannot judge intent.
 
-**Clear**, or removing a file the result came from, drops the result. It otherwise survives a page reload, until the Laya service restarts.
-
-## Project layout
+## Layout
 
 ```
-app/                    Next.js App Router pages
-app/api/[..._path]/     proxy to the LangGraph server
-app/api/pipeline/       proxy to the Laya service
-backend/agent.ts        LangGraph graph exported as `graph`
-components/library.tsx  file upload, checks and the Run control
-hooks/use-analysis.ts   run state shared by the Library and the chat
-langgraph.json          LangGraph CLI config (graph id, node version, env file)
+app/page.tsx                          the monitor
+app/globals.css                       design-system colours (dark slate; hue only for live, selection, warning and critical)
+app/api/pipeline/                     proxy to the Argus service
+app/api/[..._path]/                   proxy to the LangGraph server
+backend/agent.ts                      the chat agent: reads GET /context on every turn
+components/monitor/monitor.tsx        page layout, header, polling
+components/monitor/spectrum-panorama.tsx  the 12-slice spectrum, hover, zoom
+components/monitor/waterfall.tsx      canvas waterfall from the per-stop history
+components/monitor/alerts.tsx         banner, list, Shift+A example
+components/monitor/device-card.tsx    the receiver
+components/monitor/capture-stats.tsx  the four tiles
+components/stop-list.tsx              what each frequency hears
+components/chat-panel.tsx             chat runtime, side panel, useAsk()
+hooks/use-live.ts                     polls GET /live; hold, history, zoom, acknowledgements, device
+hooks/use-chat-panel.ts               open / expanded
+lib/panorama.ts                       slice and frequency <-> pixel mapping (tested)
+lib/signals.ts                        types, plain names, formatting (tested)
 ```
 
-`app/assistant.tsx` builds the runtime with `useStreamRuntime({ assistantId, apiUrl })` from `@assistant-ui/react-langchain`, which wraps `useStream` from `@langchain/react`. It uses the websocket transport: over SSE, replies never arrive in Firefox.
+`npm test` runs `lib/*.test.ts`. `npx oxlint` is what CI runs.
 
-On every turn `backend/agent.ts` reads the current result from the Laya service and puts it in the system prompt, so a new run is picked up by the next message.
+at CI runs.
 
 ## Deployment security
 
-The bundled proxy rejects browser requests marked same-site or cross-site so the local starter works without exposing `LANGCHAIN_API_KEY` to the client. For clients without Fetch Metadata, reverse proxies must preserve the public scheme and host in the request URL for the `Origin` fallback. Request-context checks are not user authentication. Before deploying with a cloud API key, require your application session in `app/api/[..._path]/route.ts` and apply a durable rate limit.
+The bundled proxy rejects browser requests marked same-site or cross-site, so the local app works without exposing `LANGCHAIN_API_KEY` to the client. Request-context checks are not user authentication. Before deploying with a cloud API key, require your application session in `app/api/[..._path]/route.ts` and apply a durable rate limit.

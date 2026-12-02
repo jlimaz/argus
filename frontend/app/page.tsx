@@ -1,9 +1,5 @@
-import { Assistant } from "./assistant";
+import { Monitor } from "@/components/monitor/monitor";
 
 export default function Home() {
-  return (
-    <main className="h-dvh">
-      <Assistant />
-    </main>
-  );
+  return <Monitor />;
 }

@@ -4,4 +4,27 @@ __pycache__/
 venv/
 data/raw/
 finetune/out/
-models/
+# Checkpoints stay out of git, except the small signal classifier (6 MB) the live demo needs.
+models/*
+!models/signal-classifier/
+models.zip
+.DS_Store
+__MACOSX/
+
+# mod-classifier: raw recordings, processed windows and training runs stay out of git
+mod-classifier/data/
+mod-classifier/runs/
+# Exception: the trained runs in mod-classifier/runs/crc/ were added with `git add -f`
+# and stay tracked. Add a new run the same way, on purpose.
+mod-classifier/.venv-ui/
+mod-classifier/ui/samples/
+# Live HackRF recordings and spur lists (ui/live_cli.py --save / --find-spurs)
+mod-classifier/captures/
+
+# RadioHound recordings: fetched with `python -m collect.dataset fetch`, not committed
+data/radiohound/
+data/radiohound-dryrun/
+data/radiohound*.log
+data/radiohound-ambient/
+data/radiohound-room/
+data/radiohound-*.tar.gz
